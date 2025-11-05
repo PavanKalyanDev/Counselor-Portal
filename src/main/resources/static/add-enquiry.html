@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add/Edit Enquiry</title>
+
+    <!-- Bootstrap 5 + jQuery -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+    <style>
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: 'Segoe UI', sans-serif;
+            min-height: 100vh;
+        }
+        .navbar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .container {
+            max-width: 600px;
+            margin-top: 40px;
+        }
+        .card {
+            border: none;
+            border-radius: 16px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        .form-label {
+            font-weight: bold;
+            color: #333;
+        }
+        .btn-primary {
+            background: #667eea;
+            border: none;
+            font-weight: bold;
+            border-radius: 10px;
+            padding: 10px 20px;
+        }
+        .btn-secondary {
+            background: #6c757d;
+            border: none;
+            font-weight: bold;
+            border-radius: 10px;
+        }
+        .logout-btn {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="dashboard.html">Back to Dashboard</a>
+            <button class="btn btn-outline-light logout-btn" onclick="logout()">Logout</button>
+        </div>
+    </nav>
+
+    <!-- Form -->
+    <div class="container">
+        <div class="card">
+            <div class="card-body p-5">
+                <h3 class="card-title text-center mb-4" id="formTitle">Add New Enquiry</h3>
+                <form id="enquiryForm">
+                    <div class="mb-3">
+                        <label class="form-label">Student Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-lg" id="name" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Course <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-lg" id="course" required>
+                            <option value="">Select Course</option>
+                            <option>Java</option>
+                            <option>Python</option>
+                            <option>.NET</option>
+                            <option>DevOps</option>
+                            <option>Data Science</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Mode <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-lg" id="mode" required>
+                            <option value="">Select Mode</option>
+                            <option>Online</option>
+                            <option>Offline</option>
+                            <option>Hybrid</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Preferred Date <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control form-control-lg" id="date" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <textarea class="form-control" id="address" rows="3"></textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-3">
+                        <button type="button" class="btn btn-secondary px-4" onclick="history.back()">Cancel</button>
+                        <button type="submit" class="btn btn-primary px-4">Save Enquiry</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Check JWT
+        const token = localStorage.getItem('jwt');
+        if (!token) {
+            alert('Please login first!');
+            location.href = 'index.html';
+        }
+
+        const headers = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        };
+
+        const editId = localStorage.getItem('editId');
+        const isEdit = !!editId;
+
+        // Set form title
+        if (isEdit) {
+            document.getElementById('formTitle').textContent = 'Edit Enquiry';
+        } else {
+            // Set tomorrow's date
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            $('#date').val(tomorrow.toISOString().split('T')[0]);
+        }
+
+        // Load data for edit
+        if (isEdit) {
+            fetch(`/api/enquiries/${editId}`, { headers })
+                .then(r => {
+                    if (!r.ok) throw new Error('Failed to load');
+                    return r.json();
+                })
+                .then(data => {
+                    $('#name').val(data.name);
+                    $('#course').val(data.course);
+                    $('#mode').val(data.mode);
+                    $('#date').val(data.date);
+                    $('#address').val(data.address || '');
+                })
+                .catch(() => {
+                    alert('Failed to load enquiry');
+                    history.back();
+                });
+        }
+
+        // Submit form
+        $('#enquiryForm').on('submit', function(e) {
+            e.preventDefault();
+
+            const payload = {
+                name: $('#name').val().trim(),
+                course: $('#course').val(),
+                mode: $('#mode').val(),
+                date: $('#date').val(),
+                address: $('#address').val().trim()
+                // DO NOT SEND id or counselor
+            };
+
+            console.log('Sending:', payload);
+
+            const method = isEdit ? 'PUT' : 'POST';
+            const url = isEdit ? `/api/enquiries/${editId}` : '/api/enquiries';
+
+            fetch(url, {
+                method,
+                headers,
+                body: JSON.stringify(payload)
+            })
+            .then(r => {
+                console.log('Status:', r.status);
+                if (!r.ok) {
+                    return r.text().then(text => { throw new Error(text || 'Save failed') });
+                }
+                return r.json();
+            })
+            .then(() => {
+                alert(isEdit ? 'Updated successfully!' : 'Saved successfully!');
+                localStorage.removeItem('editId');
+                location.href = 'dashboard.html';
+            })
+            .catch(err => {
+                console.error('Error:', err);
+                alert('Error: ' + err.message);
+            });
+        });
+
+        // Logout
+        function logout() {
+            localStorage.removeItem('jwt');
+            location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>
